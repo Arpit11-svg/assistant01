@@ -1,22 +1,27 @@
 from openai import OpenAI
 # OpenAI provides an SDK (Software Development Kit) that makes communicating with AI APIs easier. similiar like axios in backend.
+from dotenv import load_dotenv
+import os
+
+load_dotenv() #by default, it will look for a .env file in the current directory and load the environment variables defined in that file into the program's environment.
 
 client = OpenAI(
-    base_url="http://127.0.0.1:11434/v1",
-    api_key="dummy_KEY"
+    base_url=os.getenv("BASE_URL"),
+    api_key=os.getenv("API_KEY")
 )
 
-question = input("Ask with AI: ")
+while True:
+    user_input = input("You(to exit the chat type 'exit'): ")
+    if user_input.lower() == "exit":
+        break
 
-response = client.chat.completions.create(
-    model="qwen3:1.7b",
-    messages=[
-        {
-            "role": "user", 
-            "content": question
-        }
-    ]
-)
+    response = client.chat.completions.create(
+        model=os.getenv("MODEL"),
+        messages=[
+            {"role": "system", "content": "You are a helpful assistant."},
+            {"role": "user", "content": user_input}
+        ]
+    )
 
-print("LLM Scores")
-print(response)
+    assistant_reply = response.choices[0].message.content
+    print(f"Assistant: {assistant_reply}\n")
