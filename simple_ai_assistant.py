@@ -22,36 +22,44 @@ while True:
 
     messages.append({"role": "user", "content": user_input})
 
-    response = client.chat.completions.create(
-        model=os.getenv("MODEL"),
-        messages=messages,
-        tools=TOOLS,
-    )
+    # Chained Tool Calling
+    for step in range(int(os.getenv("MAX_STEPS"))): 
 
-    
-    msg=response.choices[0].message
-
-    if msg.tool_calls:
-        messages.append( msg)
-        for tool_call in msg.tool_calls:
-            func_name =  tool_call.function.name
-            print("========= ",func_name, " is called by LLM as a External tool=========")
-            func_args = json.loads(tool_call.function.arguments or "{}") #convert string arguments into dictionary
-            fn=FUNCTION_NAME_TO_FUNCTION_MAPPING[func_name] #map string function name to actual function name
-            fn_response = fn(**func_args) # we should pass arguemnts as key value pair, so we use ** to unpack the dictionary into key value pair.
-
-            messages.append({"role": "tool", "tool_call_id": tool_call.id, "content": str(fn_response)})
-            #we include tool_call.id so that we can give info to LLM that this is response of this tool call which you have given ID(ID are given by LLM to every tool)
-
-        # 2nd call to LLM with tool response, to get final answer
         response = client.chat.completions.create(
             model=os.getenv("MODEL"),
             messages=messages,
             tools=TOOLS,
         )
+            
+        msg=response.choices[0].message
 
-        msg=response.choices[0].message #same variable msg, becuase what if no any tool call is there
+        if not msg.tool_calls:
+            break
 
-    messages.append({"role": "assistant", "content": msg.content})
+        messages.append( msg)
+
+        for tool_call in msg.tool_calls:
+            func_name =  tool_call.function.name
+            func_args = {}
+            print("========= ",func_name, " is called by LLM as a External tool=========")
+
+            try:
+                func_args = json.loads(tool_call.function.arguments or "{}") #convert string arguments into dictionary
+
+                fn=FUNCTION_NAME_TO_FUNCTION_MAPPING[func_name] #map string function name to actual function name
+                fn_response = fn(**func_args) # we should pass arguemnts as key value pair, so we use ** to unpack the dictionary into key value pair.
+            except Exception as e:
+                fn_response = f"Error while running {func_name}: {e}"
+
+            messages.append({"role": "tool", "tool_call_id": tool_call.id, "content": str(fn_response)})
+            #we include tool_call.id so that we can give info to LLM that this is response of this tool call which you have given ID(ID are given by LLM to every tool)
+    else: #this only runs when for loop terminate normally without any break/return
+        fallback = "Sorry, I could not finish this within the step limit."
+        messages.append({"role": "assistant", "content": fallback})
+        print("Assistant: ", fallback)
+        continue
+
+
+    messages.append({"role": "assistant", "content": msg.content}) #in python, only function, list etc create new scope of variable, in condition or loops we have same scope
     
     print(f"Assistant: {msg.content}\n")
