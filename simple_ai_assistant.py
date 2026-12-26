@@ -35,6 +35,7 @@ while True:
         messages.append( msg)
         for tool_call in msg.tool_calls:
             func_name =  tool_call.function.name
+            print("========= ",func_name, " is called by LLM as a External tool=========")
             func_args = json.loads(tool_call.function.arguments or "{}") #convert string arguments into dictionary
             fn=FUNCTION_NAME_TO_FUNCTION_MAPPING[func_name] #map string function name to actual function name
             fn_response = fn(**func_args) # we should pass arguemnts as key value pair, so we use ** to unpack the dictionary into key value pair.
