@@ -1,11 +1,16 @@
 from datetime import datetime
 import requests
+import json
+from Utilities.utilities import log
+
+
 def get_current_time():
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 
 def get_city_weather(city):
     response = requests.get(f"http://wttr.in/{city}?format=3", timeout=14)
+    response.raise_for_status()
     return response.text
 
 def save_into_memory(title, content):
@@ -99,3 +104,18 @@ FUNCTION_NAME_TO_FUNCTION_MAPPING = {
     "read_from_memory": read_from_memory,
 }
 # becuase we get function/tool name in string format from LLM response, to run actual function/tool we need actaul function, so we defined a mapping of function name to actual function.
+
+def run_tool(tool_call):
+    func_name =  tool_call.function.name
+    func_args = {}
+    print("========= ",func_name, " is called by LLM as an External tool=========")
+
+    try:
+        func_args = json.loads(tool_call.function.arguments or "{}") #convert string arguments into dictionary
+        log(f" {func_name}({func_args})")
+        fn=FUNCTION_NAME_TO_FUNCTION_MAPPING[func_name] #map string function name to actual function name
+        fn_response = fn(**func_args) # we should pass arguemnts as key value pair, so we use ** to unpack the dictionary into key value pair.
+    except Exception as e:
+        fn_response = f"Error while running {func_name}: {e}"
+        log(f" {fn_response}")
+    return fn_response
